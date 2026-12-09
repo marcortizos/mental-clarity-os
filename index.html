@@ -139,6 +139,18 @@
   .card + .card{margin-top:14px;}
 
   /* ---------- home dashboard ---------- */
+  /* Clarity score (AI estimate from the user's own words) */
+  .clarity-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:18px 20px;margin-bottom:28px;}
+  .clarity-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;}
+  .clarity-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:6px;}
+  .clarity-num{font-family:var(--font-display);font-weight:700;font-size:40px;line-height:1;}
+  .clarity-num small{font-size:14px;font-weight:500;opacity:.6;margin-left:4px;}
+  .clarity-note{font-size:13.5px;line-height:1.55;margin-top:10px;}
+  .clarity-bars{display:flex;gap:6px;align-items:flex-end;height:46px;}
+  .clarity-bars .b{width:14px;border-radius:4px;background:var(--border-soft);}
+  .clarity-bars .b.on{background:#8B7CF6;}
+  .clarity-foot{font-size:11px;opacity:.55;margin-top:12px;line-height:1.5;}
+  .clarity-card.complete{margin:18px 0;animation:mcosFadeUp .4s ease .15s both;}
   .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px;}
   .stat-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:16px 18px;}
   .stat-label{font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-faint);margin-bottom:8px;font-weight:500;}
@@ -808,6 +820,74 @@ Task: Below are two morning check-ins from the same person — one from early on
     return "Couldn't generate this right now — try again in a moment.";
   }
 }
+/* ============================= CLARITY SCORE (AI estimate) ============================= */
+// A rough 1-100 read on how clear and structured the day came across in the user's own words.
+// It is an estimate by the AI, labelled as such, and is never a medical or mental-health measure.
+async function getClarityScore(dateKey, eveningPairs){
+  const mEntry = checkinsData['morning:'+dateKey];
+  const mText = mEntry ? FLOWS.morning.questions.map(q=>q.label+': '+(mEntry[q.key]||'')).join('\n') : '(no morning check-in today)';
+  const eText = eveningPairs.map(p=>p.q+'\n'+p.a).join('\n\n');
+  const sys = PERSONA_PROMPT + `
+
+Task: Estimate how clear and structured this person's day came across, using only their own words from this morning and this evening. Respond ONLY with strict JSON, no markdown, no preamble: {"score": <integer 1-100>, "note": "<one short sentence>"}.
+What raises the score: specific, concrete priorities; a must-do that was actually followed through in the evening; honest naming of what got avoided; a clear correction and a single clear next step.
+What lowers it: vague or generic answers, a morning plan that never shows up in the evening, contradictions, no clear next step.
+Be calibrated, not generous: most ordinary days land between 50 and 75. Go below 40 only when the answers are mostly vague or empty. Go above 85 only when the day is specific, followed through, and the next step is clear.
+This is a rough estimate of clarity in how they wrote about their day. It is not a measure of mood, mental health, or personal worth. Never use medical or diagnostic language, never praise or scold. The note is under 18 words, calm and direct, and points to one specific thing from their answers.`;
+  const msg = `This morning:\n${mText}\n\nThis evening:\n${eText}`;
+  try{
+    let text = await callClaude(sys, msg);
+    text = text.replace(/```json|```/g,'').trim();
+    const a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if(a === -1 || b === -1) return null;
+    const p = JSON.parse(text.slice(a, b+1));
+    const score = Math.round(Number(p.score));
+    if(!isFinite(score) || score < 1 || score > 100) return null;
+    return { score, note: String(p.note||'').slice(0,140), at: new Date().toISOString() };
+  }catch(e){
+    console.error('getClarityScore failed:', e);
+    return null;   // no score is better than a made-up one
+  }
+}
+function clarityFor(dateKey){
+  const e = checkinsData['evening:'+dateKey];
+  return (e && e._clarity && typeof e._clarity.score === 'number') ? e._clarity : null;
+}
+function weekClarity(weekMonday){
+  const days = [];
+  for(let i=0;i<7;i++){
+    const d = new Date(weekMonday+'T00:00:00'); d.setDate(d.getDate()+i);
+    const iso = todayISO(d);
+    const c = clarityFor(iso);
+    days.push({ iso, score: c ? c.score : null });
+  }
+  const got = days.filter(d=>d.score!==null);
+  const avg = got.length ? Math.round(got.reduce((t,d)=>t+d.score,0)/got.length) : null;
+  return { days, avg, count: got.length };
+}
+function clarityCardHtml(){
+  const wk = weekClarity(mondayOf());
+  const today = clarityFor(todayISO());
+  if(!wk.count){
+    return `<div class="clarity-card"><div class="clarity-label">Clarity score</div>
+      <div class="clarity-note" style="margin-top:0;">Appears after your first evening review. It's an AI estimate based on what you write.</div></div>`;
+  }
+  // Show today's score if there is one, otherwise the latest this week.
+  const latest = today || [...wk.days].reverse().find(d=>d.score!==null);
+  const big = today ? today.score : latest.score;
+  const note = today ? today.note : (clarityFor(latest.iso)||{}).note;
+  const label = today ? "Today" : fmtDateShort(latest.iso);
+  const bars = wk.days.map(d=>`<div class="b${d.score!==null?' on':''}" style="height:${d.score!==null?Math.max(8,Math.round(d.score*0.46)):6}px" title="${d.iso}${d.score!==null?': '+d.score:''}"></div>`).join('');
+  return `<div class="clarity-card">
+    <div class="clarity-top">
+      <div><div class="clarity-label">Clarity score · ${label}</div><div class="clarity-num">${big}<small>/ 100</small></div></div>
+      <div class="clarity-bars">${bars}</div>
+    </div>
+    ${note?`<div class="clarity-note">${escapeHtml(note)}</div>`:''}
+    <div class="clarity-foot">This week: average ${wk.avg} across ${wk.count} day${wk.count===1?'':'s'}. An AI estimate from your own words, not a medical measure.</div>
+  </div>`;
+}
+
 /* ============================= NAV / RENDER ============================= */
 function weekCheckinCount(weekMonday){
   const days = new Set();
@@ -1177,6 +1257,7 @@ function renderHome(main){
       <div class="stat-card"><div class="stat-label">Streak</div><div class="stat-value"><span class="cu" data-to="${streak}">${streak}</span> <small>day${streak===1?'':'s'}</small></div></div>
       <div class="stat-card"><div class="stat-label">This week</div><div class="stat-value">${weekCount} <small>/ 7 logged</small></div></div>
     </div>
+    ${clarityCardHtml()}
 
     <div class="slim-list">
       <div class="slim-row" onclick="currentView='weekly';render();"><span>Weekly review</span><span class="flow-status ${isWeeklyUnlocked(wm)?'done':'pending'}">${isWeeklyUnlocked(wm)?'Unlocked':weekCount+'/5'}</span></div>
@@ -1770,11 +1851,16 @@ async function finishFlow(main, flowKey, weeklyDate){
   main.innerHTML = `<div class="page-title">Closing it out</div><div class="thinking" style="margin-top:16px;"><span class="spin"></span>Writing your reflection...</div>`;
 
   const qaPairs = flow.questions.map(q=>({ q: q.q, a: flowState.answers[q.key].refined }));
-  const reflection = await getReflection(flow.label, qaPairs);
+  const wantClarity = flowKey==='evening' && domain==='personal' && dateKey===todayISO();
+  const [reflection, clarity] = await Promise.all([
+    getReflection(flow.label, qaPairs),
+    wantClarity ? getClarityScore(dateKey, qaPairs) : Promise.resolve(null)
+  ]);
 
   const entry = { date: dateKey, type: flowKey, domain: (flowKey==='morning'||flowKey==='evening') ? domain : undefined };
   flow.questions.forEach(q=>{ entry[q.key] = flowState.answers[q.key].refined; });
   entry._reflection = reflection;
+  if(clarity) entry._clarity = clarity;
   entry._loggedAt = new Date().toISOString();
 
   checkinsData[storageKey] = entry;
@@ -1788,6 +1874,14 @@ async function finishFlow(main, flowKey, weeklyDate){
   renderCompleteView(main, flow, flowKey, entry, weeklyDate);
 }
 
+function completeClarityHtml(entry){
+  if(!entry || !entry._clarity || typeof entry._clarity.score !== 'number') return '';
+  const c = entry._clarity;
+  return `<div class="clarity-card complete"><div class="clarity-label">Today's clarity score</div>
+    <div class="clarity-num">${c.score}<small>/ 100</small></div>
+    ${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}
+    <div class="clarity-foot">An AI estimate from what you wrote today. Not a medical measure.</div></div>`;
+}
 function renderCompleteView(main, flow, flowKey, entry, weeklyDate=null){
   const rows = flow.questions.map(q=>`
     <div class="entry-row"><div class="k">${q.label}</div><div class="v">${escapeHtml(entry[q.key])}</div></div>
@@ -1819,6 +1913,7 @@ function renderCompleteView(main, flow, flowKey, entry, weeklyDate=null){
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 10l4 4 8-8" stroke="#8B7CF6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
       <div class="reflection-box">${escapeHtml(entry._reflection || '')}</div>
+      ${completeClarityHtml(entry)}
       ${focusHtml}
       <div class="entry-summary">${rows}</div>
       <div class="next-line">${closingLine}</div>
