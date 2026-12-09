@@ -161,17 +161,17 @@
   .home-head{display:flex;align-items:center;justify-content:space-between;gap:16px;}
   .home-head .hh-text{min-width:0;}
   .clarity-mini{display:flex;align-items:center;gap:10px;flex:none;}
-  .clarity-mini .ring{position:relative;width:68px;height:68px;}
-  .clarity-mini svg{width:68px;height:68px;transform:rotate(-90deg);overflow:visible;}
+  .clarity-mini .ring{position:relative;width:92px;height:92px;}
+  .clarity-mini svg{width:92px;height:92px;transform:rotate(-90deg);overflow:visible;}
   .clarity-mini .trk{fill:none;stroke:rgba(255,255,255,.08);stroke-width:8;}
   .clarity-mini .arc{fill:none;stroke:url(#miniGrad);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(139,124,246,.55));transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1);}
-  .clarity-mini .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:21px;}
+  .clarity-mini .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:29px;}
   .clarity-mini .lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;line-height:1.5;}
   .clarity-mini .lbl b{display:block;font-weight:500;opacity:.8;text-transform:none;letter-spacing:.02em;font-size:11px;}
   .clarity-mini.locked .arc{filter:none;}
   .clarity-mini.locked.settled .ring{opacity:.55;}
-  .clarity-mini .mid svg{width:20px;height:20px;transform:none;fill:none;stroke:currentColor;stroke-width:2;}
-  @media (max-width:430px){.clarity-mini .lbl{display:none;}}
+  .clarity-mini .mid svg{width:26px;height:26px;transform:none;fill:none;stroke:currentColor;stroke-width:2;}
+  @media (max-width:430px){.clarity-mini{flex-direction:column;gap:4px;}.clarity-mini .lbl{text-align:center;font-size:9.5px;line-height:1.35;}.clarity-mini .lbl b{font-size:10px;}.home-head .page-sub{max-width:190px;}}
   .clarity-card.complete{margin:18px 0;animation:mcosFadeUp .4s ease .15s both;}
   @media (prefers-reduced-motion:reduce){.clarity-ring .arc,.clarity-bars .b{transition:none;}}
   .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px;}
