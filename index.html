@@ -139,18 +139,27 @@
   .card + .card{margin-top:14px;}
 
   /* ---------- home dashboard ---------- */
-  /* Clarity score (AI estimate from the user's own words) */
-  .clarity-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:18px 20px;margin-bottom:28px;}
-  .clarity-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;}
-  .clarity-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:6px;}
-  .clarity-num{font-family:var(--font-display);font-weight:700;font-size:40px;line-height:1;}
-  .clarity-num small{font-size:14px;font-weight:500;opacity:.6;margin-left:4px;}
-  .clarity-note{font-size:13.5px;line-height:1.55;margin-top:10px;}
-  .clarity-bars{display:flex;gap:6px;align-items:flex-end;height:46px;}
-  .clarity-bars .b{width:14px;border-radius:4px;background:var(--border-soft);}
-  .clarity-bars .b.on{background:#8B7CF6;}
-  .clarity-foot{font-size:11px;opacity:.55;margin-top:12px;line-height:1.5;}
+  /* Clarity score */
+  .clarity-card{position:relative;overflow:hidden;background:radial-gradient(120% 120% at 0% 0%,rgba(139,124,246,.16),transparent 60%),var(--surface);border:1px solid var(--border-soft);border-radius:14px;padding:20px;margin-bottom:28px;}
+  .clarity-main{display:flex;align-items:center;gap:20px;}
+  .clarity-ring{position:relative;width:118px;height:118px;flex:none;}
+  .clarity-ring svg{width:118px;height:118px;transform:rotate(-90deg);overflow:visible;}
+  .clarity-ring .trk{fill:none;stroke:rgba(255,255,255,.07);stroke-width:9;}
+  .clarity-ring .arc{fill:none;stroke:url(#clarityGrad);stroke-width:9;stroke-linecap:round;filter:drop-shadow(0 0 7px rgba(139,124,246,.55));transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1);}
+  .clarity-ring .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .clarity-num{font-family:var(--font-display);font-weight:700;font-size:38px;line-height:1;}
+  .clarity-ring .of{font-size:10.5px;letter-spacing:.06em;opacity:.55;margin-top:3px;}
+  .clarity-side{flex:1;min-width:0;}
+  .clarity-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:8px;}
+  .clarity-note{font-size:13.5px;line-height:1.5;}
+  .clarity-week{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);display:flex;justify-content:space-between;align-items:flex-end;gap:14px;}
+  .clarity-week .avg{font-size:12px;opacity:.7;line-height:1.5;}
+  .clarity-week .avg b{font-family:var(--font-display);font-size:18px;opacity:1;color:var(--text);}
+  .clarity-bars{display:flex;gap:6px;align-items:flex-end;height:44px;}
+  .clarity-bars .b{width:14px;border-radius:4px;background:rgba(255,255,255,.08);transition:height .9s cubic-bezier(.2,.8,.2,1);}
+  .clarity-bars .b.on{background:linear-gradient(180deg,#B9AEFF,#7A6AF0);}
   .clarity-card.complete{margin:18px 0;animation:mcosFadeUp .4s ease .15s both;}
+  @media (prefers-reduced-motion:reduce){.clarity-ring .arc,.clarity-bars .b{transition:none;}}
   .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px;}
   .stat-card{background:var(--surface);border:1px solid var(--border-soft);border-radius:12px;padding:16px 18px;}
   .stat-label{font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-faint);margin-bottom:8px;font-weight:500;}
@@ -820,9 +829,9 @@ Task: Below are two morning check-ins from the same person — one from early on
     return "Couldn't generate this right now — try again in a moment.";
   }
 }
-/* ============================= CLARITY SCORE (AI estimate) ============================= */
+/* ============================= CLARITY SCORE ============================= */
 // A rough 1-100 read on how clear and structured the day came across in the user's own words.
-// It is an estimate by the AI, labelled as such, and is never a medical or mental-health measure.
+// Internal note: an estimate, never a mood or mental-health measure, so the prompt below keeps the AI away from that language.
 async function getClarityScore(dateKey, eveningPairs){
   const mEntry = checkinsData['morning:'+dateKey];
   const mText = mEntry ? FLOWS.morning.questions.map(q=>q.label+': '+(mEntry[q.key]||'')).join('\n') : '(no morning check-in today)';
@@ -865,27 +874,64 @@ function weekClarity(weekMonday){
   const avg = got.length ? Math.round(got.reduce((t,d)=>t+d.score,0)/got.length) : null;
   return { days, avg, count: got.length };
 }
+function clarityRingHtml(score){
+  const C = 2*Math.PI*52, off = C*(1-score/100);
+  return `<div class="clarity-ring" data-score="${score}">
+    <svg viewBox="0 0 120 120"><defs><linearGradient id="clarityGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9AEFF"/><stop offset="1" stop-color="#7A6AF0"/></linearGradient></defs>
+      <circle class="trk" cx="60" cy="60" r="52"/>
+      <circle class="arc" cx="60" cy="60" r="52" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" data-c="${C.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg>
+    <div class="mid"><div class="clarity-num" data-to="${score}">${score}</div><div class="of">CLARITY</div></div>
+  </div>`;
+}
 function clarityCardHtml(){
   const wk = weekClarity(mondayOf());
   const today = clarityFor(todayISO());
   if(!wk.count){
     return `<div class="clarity-card"><div class="clarity-label">Clarity score</div>
-      <div class="clarity-note" style="margin-top:0;">Appears after your first evening review. It's an AI estimate based on what you write.</div></div>`;
+      <div class="clarity-note">Appears after your first evening review.</div></div>`;
   }
-  // Show today's score if there is one, otherwise the latest this week.
-  const latest = today || [...wk.days].reverse().find(d=>d.score!==null);
-  const big = today ? today.score : latest.score;
-  const note = today ? today.note : (clarityFor(latest.iso)||{}).note;
+  const latest = today ? {iso:todayISO()} : [...wk.days].reverse().find(d=>d.score!==null);
+  const c = clarityFor(latest.iso);
   const label = today ? "Today" : fmtDateShort(latest.iso);
-  const bars = wk.days.map(d=>`<div class="b${d.score!==null?' on':''}" style="height:${d.score!==null?Math.max(8,Math.round(d.score*0.46)):6}px" title="${d.iso}${d.score!==null?': '+d.score:''}"></div>`).join('');
+  const bars = wk.days.map(d=>`<div class="b${d.score!==null?' on':''}" data-h="${d.score!==null?Math.max(8,Math.round(d.score*0.44)):6}" style="height:${d.score!==null?Math.max(8,Math.round(d.score*0.44)):6}px" title="${d.iso}${d.score!==null?': '+d.score:''}"></div>`).join('');
   return `<div class="clarity-card">
-    <div class="clarity-top">
-      <div><div class="clarity-label">Clarity score · ${label}</div><div class="clarity-num">${big}<small>/ 100</small></div></div>
+    <div class="clarity-main">
+      ${clarityRingHtml(c.score)}
+      <div class="clarity-side"><div class="clarity-label">Clarity score · ${label}</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}</div>
+    </div>
+    <div class="clarity-week">
+      <div class="avg">This week<br><b>${wk.avg}</b> avg · ${wk.count} day${wk.count===1?'':'s'}</div>
       <div class="clarity-bars">${bars}</div>
     </div>
-    ${note?`<div class="clarity-note">${escapeHtml(note)}</div>`:''}
-    <div class="clarity-foot">This week: average ${wk.avg} across ${wk.count} day${wk.count===1?'':'s'}. An AI estimate from your own words, not a medical measure.</div>
   </div>`;
+}
+// Draws the ring, counts the number up and grows the bars. Final state is already in the markup, so reduced-motion users just see it.
+function animateClarity(root){
+  let reduced = false;
+  try{ reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){}
+  if(reduced || !root) return;
+  root.querySelectorAll('.clarity-card').forEach(card=>{
+    const arc = card.querySelector('.arc'), num = card.querySelector('.clarity-num');
+    const bars = Array.from(card.querySelectorAll('.clarity-bars .b'));
+    if(arc){ arc.style.transition='none'; arc.style.strokeDashoffset = arc.dataset.c; }
+    bars.forEach(b=>{ b.style.transition='none'; b.style.height='6px'; });
+    if(num){ num.textContent = '0'; }
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      setTimeout(()=>{
+        if(arc){ arc.style.transition=''; arc.style.strokeDashoffset = arc.dataset.off; }
+        bars.forEach((b,i)=>{ b.style.transition=''; setTimeout(()=>{ b.style.height = b.dataset.h+'px'; }, 90*i); });
+        if(num){
+          const to = parseInt(num.dataset.to,10), t0 = performance.now(), dur = 1300;
+          const tick = (now)=>{
+            const p = Math.min(1,(now-t0)/dur);
+            num.textContent = String(Math.round(to*(1-Math.pow(1-p,3))));
+            if(p<1) requestAnimationFrame(tick); else num.textContent = String(to);
+          };
+          requestAnimationFrame(tick);
+        }
+      }, 350);
+    }));
+  });
 }
 
 /* ============================= NAV / RENDER ============================= */
@@ -1269,6 +1315,7 @@ function renderHome(main){
   `;
   loadPattern();
   motionPolish(main);
+  animateClarity(main);
   const rcAdd = document.getElementById('rcAdd');
   if(rcAdd){
     rcAdd.onclick = async ()=>{
@@ -1877,10 +1924,8 @@ async function finishFlow(main, flowKey, weeklyDate){
 function completeClarityHtml(entry){
   if(!entry || !entry._clarity || typeof entry._clarity.score !== 'number') return '';
   const c = entry._clarity;
-  return `<div class="clarity-card complete"><div class="clarity-label">Today's clarity score</div>
-    <div class="clarity-num">${c.score}<small>/ 100</small></div>
-    ${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}
-    <div class="clarity-foot">An AI estimate from what you wrote today. Not a medical measure.</div></div>`;
+  return `<div class="clarity-card complete"><div class="clarity-main">${clarityRingHtml(c.score)}
+    <div class="clarity-side"><div class="clarity-label">Today's clarity score</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}</div></div></div>`;
 }
 function renderCompleteView(main, flow, flowKey, entry, weeklyDate=null){
   const rows = flow.questions.map(q=>`
@@ -1924,6 +1969,7 @@ function renderCompleteView(main, flow, flowKey, entry, weeklyDate=null){
       </div>
     </div>
   `;
+  animateClarity(main);
   const shareBtn = document.getElementById('shareBtn');
   if(shareBtn) shareBtn.onclick = ()=> openShareModal(flowKey==='morning' ? entry.intention : entry.reinforcement, flowKey);
   document.getElementById('doneBtn').onclick = ()=>{ currentView = 'home'; render(); };
