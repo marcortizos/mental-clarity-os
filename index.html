@@ -152,6 +152,7 @@
   .clarity-side{flex:1;min-width:0;}
   .clarity-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:8px;}
   .clarity-note{font-size:13.5px;line-height:1.5;}
+  .clarity-vs{margin-top:8px;font-size:12.5px;color:#B9AEFF;letter-spacing:.02em;}
   .clarity-week{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-soft);display:flex;justify-content:space-between;align-items:flex-end;gap:14px;}
   .clarity-week .avg{font-size:12px;opacity:.7;line-height:1.5;}
   .clarity-week .avg b{font-family:var(--font-display);font-size:18px;opacity:1;color:var(--text);}
@@ -858,6 +859,25 @@ This is a rough estimate of clarity in how they wrote about their day. It is not
     return null;   // no score is better than a made-up one
   }
 }
+// Compares a day's score with the person's own recent usual (last 14 days, other days only). Needs 3+ days. Neutral wording, never a grade.
+function clarityVsUsual(score, dateKey){
+  const cutoff = new Date(dateKey+'T00:00:00'); cutoff.setDate(cutoff.getDate()-14);
+  const vals = [];
+  Object.keys(checkinsData).forEach(k=>{
+    const [type,date] = k.split(':');
+    if(type!=='evening' || date===dateKey) return;
+    const c = checkinsData[k] && checkinsData[k]._clarity;
+    if(!c || typeof c.score!=='number') return;
+    const d = new Date(date+'T00:00:00');
+    if(d < cutoff || d >= new Date(dateKey+'T00:00:00')) return;
+    vals.push(c.score);
+  });
+  if(vals.length < 3) return '';
+  const avg = Math.round(vals.reduce((a,b)=>a+b,0)/vals.length);
+  const diff = score - avg;
+  if(Math.abs(diff) < 3) return `<div class="clarity-vs">In line with your usual (${avg})</div>`;
+  return `<div class="clarity-vs">${Math.abs(diff)} ${diff>0?'above':'below'} your usual (${avg})</div>`;
+}
 function clarityFor(dateKey){
   const e = checkinsData['evening:'+dateKey];
   return (e && e._clarity && typeof e._clarity.score === 'number') ? e._clarity : null;
@@ -897,7 +917,7 @@ function clarityCardHtml(){
   return `<div class="clarity-card">
     <div class="clarity-main">
       ${clarityRingHtml(c.score)}
-      <div class="clarity-side"><div class="clarity-label">Clarity score · ${label}</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}</div>
+      <div class="clarity-side"><div class="clarity-label">Clarity score · ${label}</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}${clarityVsUsual(c.score, latest.iso)}</div>
     </div>
     <div class="clarity-week">
       <div class="avg">This week<br><b>${wk.avg}</b> avg · ${wk.count} day${wk.count===1?'':'s'}</div>
@@ -1925,7 +1945,7 @@ function completeClarityHtml(entry){
   if(!entry || !entry._clarity || typeof entry._clarity.score !== 'number') return '';
   const c = entry._clarity;
   return `<div class="clarity-card complete"><div class="clarity-main">${clarityRingHtml(c.score)}
-    <div class="clarity-side"><div class="clarity-label">Today's clarity score</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}</div></div></div>`;
+    <div class="clarity-side"><div class="clarity-label">Today's clarity score</div>${c.note?`<div class="clarity-note">${escapeHtml(c.note)}</div>`:''}${clarityVsUsual(c.score, entry.date)}</div></div></div>`;
 }
 function renderCompleteView(main, flow, flowKey, entry, weeklyDate=null){
   const rows = flow.questions.map(q=>`
