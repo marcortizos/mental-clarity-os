@@ -172,6 +172,15 @@
   .clarity-mini.locked.settled .ring{opacity:.55;}
   .clarity-mini .mid svg{width:26px;height:26px;transform:none;fill:none;stroke:currentColor;stroke-width:2;}
   @media (max-width:430px){.clarity-mini{flex-direction:column;gap:4px;}.clarity-mini .lbl{text-align:center;font-size:9.5px;line-height:1.35;}.clarity-mini .lbl b{font-size:10px;}.home-head .page-sub{max-width:190px;}}
+  .faq-item{border-bottom:1px solid var(--border-soft);padding:14px 0;}
+  .faq-item:last-child{border-bottom:0;}
+  .faq-item summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center;}
+  .faq-item summary::-webkit-details-marker{display:none;}
+  .faq-item summary::after{content:'+';opacity:.55;font-size:18px;line-height:1;}
+  .faq-item[open] summary::after{content:'\2212';}
+  .faq-item .faq-a{margin-top:10px;font-size:14px;line-height:1.65;opacity:.85;}
+  .faq-item .faq-a ul{margin:8px 0 0 18px;padding:0;}
+  .faq-item .faq-a li{margin-bottom:4px;}
   .clarity-card.complete{margin:18px 0;animation:mcosFadeUp .4s ease .15s both;}
   @media (prefers-reduced-motion:reduce){.clarity-ring .arc,.clarity-bars .b{transition:none;}}
   .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px;}
@@ -640,6 +649,7 @@ const NAV = [
     {id:'vision', label:'Vision', short:'Vision', icon:'vision'},
     {id:'rules', label:'Rules & standards', short:'Rules', icon:'check'},
     {id:'notes', label:'Notes', short:'Notes', icon:'notes'},
+    {id:'faq', label:'FAQ', short:'FAQ', icon:'help'},
     {id:'privacy', label:'Privacy', short:'Privacy', icon:'lock'},
     {id:'settings', label:'Settings', short:'Settings', icon:'settings'}
   ]}
@@ -1052,6 +1062,7 @@ const NAV_ICONS = {
   check:'<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   notes:'<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8 13h8M8 17h5"/>',
   lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/>',
   settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
 };
 function navIcon(name){
@@ -1128,6 +1139,7 @@ function render(){
   else if(currentView==='vision') renderVision(main);
   else if(currentView==='rules') renderRules(main);
   else if(currentView==='notes') renderNotes(main);
+  else if(currentView==='faq') renderFaq(main);
   else if(currentView==='privacy') renderPrivacy(main);
   else if(currentView==='settings') renderSettings(main);
 
@@ -2649,6 +2661,24 @@ function renderRules(main){
 }
 
 /* ============================= PRIVACY ============================= */
+function renderFaq(main){
+  const items = [
+    ['What is the Clarity Score?', `<p>A number from 1 to 100 that shows how clear and structured your day came across in your own words. It's calculated from your morning check-in and your evening review, and it appears once you finish that evening review.</p>`],
+    ['What goes into it?', `<p>Only what you wrote that day: your five morning answers and your four evening answers. It looks at:</p><ul><li><b>Specific priorities.</b> A concrete must-do scores higher than a vague one.</li><li><b>Follow-through.</b> Whether what you set in the morning shows up in the evening.</li><li><b>Honesty about what you avoided.</b> Naming it counts in your favor.</li><li><b>A clear correction and one next step</b> for tomorrow.</li></ul><p>Vague or generic answers, plans that never show up again, and no clear next step bring it down.</p>`],
+    ['What is a good score?', `<p>Most ordinary days land between 50 and 75. Scores in the 80s are for days that were specific, followed through and ended with a clear next step. Low scores usually mean the answers were short or vague, so more detail is the fix.</p>`],
+    ['Is it about my mood or how I\u2019m doing?', `<p>No. It only reflects how clearly you wrote about your day. It says nothing about your mood, your health or your worth. A hard day written down clearly can score well.</p>`],
+    ['Why is the ring locked?', `<p>Your first score appears after you complete an evening review. The ring on the dashboard unlocks then and updates every evening.</p>`],
+    ['Why didn\u2019t I get a score today?', `<p>The score is only made for the personal evening review on the day itself. If the scoring service can't be reached, we skip it rather than show a made-up number. Try again with your next evening review.</p>`],
+    ['Can the score be wrong?', `<p>It's an AI reading of your words, so treat it as a rough guide, not a grade. The week view and your own trend matter more than any single day.</p>`],
+    ['Who can see my score?', `<p>Only you. Scores are stored with your check-ins, and your answers are sent for scoring only to produce the number and its one-line note. There is no feed, leaderboard or sharing.</p>`]
+  ];
+  main.innerHTML = `
+    <div class="page-eyebrow">Reference</div>
+    <div class="page-title">FAQ</div>
+    <div class="page-sub voice">Clarity Score, explained.</div>
+    <div class="card">${items.map(([q,a])=>`<details class="faq-item"><summary>${q}</summary><div class="faq-a">${a}</div></details>`).join('')}</div>
+  `;
+}
 function renderPrivacy(main){
   main.innerHTML = `
     <div class="page-eyebrow">Reference</div>
