@@ -158,6 +158,20 @@
   .clarity-bars{display:flex;gap:6px;align-items:flex-end;height:44px;}
   .clarity-bars .b{width:14px;border-radius:4px;background:rgba(255,255,255,.08);transition:height .9s cubic-bezier(.2,.8,.2,1);}
   .clarity-bars .b.on{background:linear-gradient(180deg,#B9AEFF,#7A6AF0);}
+  .home-head{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .home-head .hh-text{min-width:0;}
+  .clarity-mini{display:flex;align-items:center;gap:10px;flex:none;}
+  .clarity-mini .ring{position:relative;width:68px;height:68px;}
+  .clarity-mini svg{width:68px;height:68px;transform:rotate(-90deg);overflow:visible;}
+  .clarity-mini .trk{fill:none;stroke:rgba(255,255,255,.08);stroke-width:8;}
+  .clarity-mini .arc{fill:none;stroke:url(#miniGrad);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(139,124,246,.55));transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1);}
+  .clarity-mini .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:21px;}
+  .clarity-mini .lbl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;line-height:1.5;}
+  .clarity-mini .lbl b{display:block;font-weight:500;opacity:.8;text-transform:none;letter-spacing:.02em;font-size:11px;}
+  .clarity-mini.locked .arc{filter:none;}
+  .clarity-mini.locked.settled .ring{opacity:.55;}
+  .clarity-mini .mid svg{width:20px;height:20px;transform:none;fill:none;stroke:currentColor;stroke-width:2;}
+  @media (max-width:430px){.clarity-mini .lbl{display:none;}}
   .clarity-card.complete{margin:18px 0;animation:mcosFadeUp .4s ease .15s both;}
   @media (prefers-reduced-motion:reduce){.clarity-ring .arc,.clarity-bars .b{transition:none;}}
   .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px;}
@@ -883,6 +897,45 @@ function clarityRingHtml(score){
     <div class="mid"><div class="clarity-num" data-to="${score}">${score}</div><div class="of">CLARITY</div></div>
   </div>`;
 }
+function clarityHeaderHtml(){
+  const C = 2*Math.PI*30;
+  const today = clarityFor(todayISO());
+  const defs = '<defs><linearGradient id="miniGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9AEFF"/><stop offset="1" stop-color="#7A6AF0"/></linearGradient></defs>';
+  if(today){
+    const off = C*(1-today.score/100);
+    return `<div class="clarity-mini" data-mode="real"><div class="ring"><svg viewBox="0 0 70 70">${defs}<circle class="trk" cx="35" cy="35" r="30"/><circle class="arc" cx="35" cy="35" r="30" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" data-c="${C.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><div class="mid" data-to="${today.score}">${today.score}</div></div><div class="lbl">Clarity<br>score</div></div>`;
+  }
+  const off = C*(1-0.81);
+  return `<div class="clarity-mini locked" data-mode="locked"><div class="ring"><svg viewBox="0 0 70 70">${defs}<circle class="trk" cx="35" cy="35" r="30"/><circle class="arc" cx="35" cy="35" r="30" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-c="${C.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><div class="mid" data-to="81">0</div></div><div class="lbl">Clarity score<b>Unlocks tonight</b></div></div>`;
+}
+// Header ring: real score counts up to today's number; before the first score it runs up to 81, then drops back to a locked state.
+function animateClarityHead(root){
+  const el = root && root.querySelector('.clarity-mini'); if(!el) return;
+  const arc = el.querySelector('.arc'), mid = el.querySelector('.mid');
+  const locked = el.dataset.mode==='locked', to = parseInt(mid.dataset.to,10);
+  const lockSvg = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  let reduced = false;
+  try{ reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){}
+  if(reduced){ if(locked){ arc.style.strokeDashoffset = arc.dataset.c; mid.innerHTML = lockSvg; el.classList.add('settled'); } return; }
+  const count = (from, target, dur, done)=>{
+    const t0 = performance.now();
+    const tick = (now)=>{ const p = Math.min(1,(now-t0)/dur), e = 1-Math.pow(1-p,3);
+      mid.textContent = String(Math.round(from+(target-from)*e));
+      if(p<1) requestAnimationFrame(tick); else if(done) done(); };
+    requestAnimationFrame(tick);
+  };
+  if(!locked){ arc.style.transition='none'; arc.style.strokeDashoffset = arc.dataset.c; mid.textContent='0'; }
+  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{
+    arc.style.transition=''; arc.style.strokeDashoffset = arc.dataset.off;
+    count(0, to, 1300, ()=>{
+      if(!locked) return;
+      setTimeout(()=>{
+        arc.style.transition='stroke-dashoffset .9s cubic-bezier(.4,0,.2,1)'; arc.style.strokeDashoffset = arc.dataset.c;
+        count(81, 0, 900, ()=>{ mid.innerHTML = lockSvg; el.classList.add('settled'); });
+      }, 700);
+    });
+  }, 300)));
+}
 function clarityCardHtml(){
   const wk = weekClarity(mondayOf());
   const today = clarityFor(todayISO());
@@ -1290,8 +1343,8 @@ function renderHome(main){
   const todayRowHtml = `<div class="today-row">${eveningFirst ? eCard(true)+mCard(false) : mCard(!mDone)+eCard(false)}</div>`;
   main.innerHTML = `
     <div class="page-eyebrow">${new Date().toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'})}</div>
-    <div class="page-title">Today's standard</div>
-    <div class="page-sub voice">Results come from consistency, not customization.</div>
+    <div class="home-head"><div class="hh-text"><div class="page-title">Today's standard</div>
+    <div class="page-sub voice">Results come from consistency, not customization.</div></div>${clarityHeaderHtml()}</div>
     ${todayRowHtml}
     ${reminderCardHtml()}
     ${shareCardHtml()}
@@ -1315,7 +1368,7 @@ function renderHome(main){
   `;
   loadPattern();
   motionPolish(main);
-  animateClarity(main);
+  animateClarity(main); animateClarityHead(main);
   const rcAdd = document.getElementById('rcAdd');
   if(rcAdd){
     rcAdd.onclick = async ()=>{
